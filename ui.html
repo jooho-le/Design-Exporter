@@ -1,0 +1,1439 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>디자인 추출기</title>
+  <style>
+    :root { color-scheme: light dark; --bg:var(--figma-color-bg,#fff); --text:var(--figma-color-text,#20212b); --muted:var(--figma-color-text-secondary,#737582); --line:var(--figma-color-border,#e9e9ee); --soft:var(--figma-color-bg-secondary,#f7f7fa); --accent:#6b4eff; --tint:rgba(107,78,255,.07); --success:#13845a; --danger:#cb3b4e; }
+    * { box-sizing:border-box; }
+    [hidden] { display:none!important; }
+    body { margin:0; font:12px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans KR",sans-serif; background:var(--bg); color:var(--text); }
+    button,input,select { font:inherit; }
+    button,select,input { accent-color:var(--accent); }
+    button { cursor:pointer; }
+    button:disabled { cursor:default; opacity:.55; }
+    :focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+    .app { display:flex; flex-direction:column; height:100vh; }
+    header { padding:22px 24px 18px; display:flex; gap:12px; align-items:center; border-bottom:1px solid var(--line); flex-shrink:0; }
+    .logo { width:40px; height:40px; border-radius:12px; display:grid; place-items:center; background:var(--accent); color:white; }
+    h1 { font-size:17px; letter-spacing:-.5px; line-height:1.35; margin:0 0 3px; }
+    .subtitle { color:var(--muted); margin:0; font-size:11px; }
+    .badge { margin-left:auto; color:var(--success); background:rgba(19,132,90,.08); border:1px solid rgba(19,132,90,.15); border-radius:20px; padding:3px 8px; font-size:10px; white-space:nowrap; }
+    .dot { display:inline-block; width:5px; height:5px; background:currentColor; border-radius:50%; margin:0 4px 1px 0; }
+    main { flex:1; overflow-y:auto; padding:18px 24px 22px; }
+    .context { display:flex; align-items:center; gap:9px; padding:10px 12px; border:1px solid var(--line); border-radius:9px; background:var(--soft); margin-bottom:20px; }
+    .context-icon { color:var(--muted); flex-shrink:0; }
+    .context-text { min-width:0; flex:1; }
+    #file-name { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    #page-name { color:var(--muted); font-size:10px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .refresh { border:0; color:var(--muted); padding:5px; display:grid; place-items:center; background:transparent; border-radius:5px; }
+    fieldset { border:0; margin:0 0 20px; padding:0; min-width:0; }
+    legend,.section-title { font-size:12px; font-weight:650; padding:0; margin-bottom:10px; }
+    .scope-list { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+    .scope { position:relative; cursor:pointer; padding:12px 10px 10px; border:1px solid var(--line); border-radius:9px; background:var(--bg); }
+    .scope:has(input:checked) { border-color:var(--accent); background:var(--tint); box-shadow:0 0 0 1px var(--accent); }
+    .scope:has(input:focus-visible) { outline:2px solid var(--accent); outline-offset:3px; }
+    .scope input { position:absolute; top:12px; right:9px; margin:0; width:12px; height:12px; }
+    .scope svg { display:block; margin-bottom:9px; color:var(--muted); }
+    .scope:has(input:checked) svg { color:var(--accent); }
+    .scope strong { display:block; font-size:11px; margin-bottom:2px; }
+    .scope small { color:var(--muted); font-size:10px; }
+    .hint { color:var(--muted); font-size:10px; margin:9px 0 0; }
+    .option-list { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .option { display:flex; gap:8px; align-items:center; padding:10px; border:1px solid var(--line); border-radius:8px; cursor:pointer; }
+    .option input { width:13px; height:13px; margin:0; flex-shrink:0; }
+    .option strong { font-size:11px; font-weight:550; display:block; }
+    .option small { color:var(--muted); font-size:9px; display:block; }
+    .option.required { grid-column:1/-1; background:var(--soft); cursor:default; }
+    .required .tag { margin-left:auto; font-size:9px; border:1px solid var(--line); border-radius:4px; padding:1px 5px; color:var(--muted); }
+    .scale-row { margin-top:12px; display:flex; align-items:center; gap:10px; font-size:11px; }
+    .scale-row span { color:var(--muted); font-size:10px; }
+    select { margin-left:auto; background:var(--bg); border:1px solid var(--line); color:var(--text); border-radius:6px; padding:5px 25px 5px 10px; }
+    .info { display:flex; align-items:flex-start; gap:8px; color:var(--muted); font-size:10px; padding:12px; background:var(--soft); border-radius:8px; }
+    .info svg { flex-shrink:0; margin-top:1px; }
+    .info p { margin:0; }
+    .progress-panel,.result-panel,.error-panel { padding:14px; border:1px solid var(--line); border-radius:9px; margin-top:16px; }
+    .progress-heading { display:flex; align-items:center; gap:6px; margin-bottom:4px; }
+    .progress-heading strong { font-size:11px; }
+    #progress-count { color:var(--muted); margin-left:auto; font-variant-numeric:tabular-nums; font-size:10px; }
+    #progress-detail { color:var(--muted); font-size:10px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .current-task { display:flex; gap:8px; align-items:center; margin:8px 0 4px; }
+    #current-screen { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; flex:1; }
+    #current-type { font-size:10px; color:var(--accent); padding:2px 6px; background:var(--tint); border-radius:4px; white-space:nowrap; }
+    .progress-meta { display:flex; justify-content:space-between; color:var(--muted); font-size:10px; }
+    #live-error-list { max-height:150px; overflow:auto; padding-left:18px; overflow-wrap:anywhere; }
+    #live-error-list li { margin:5px 0; }
+    progress { width:100%; height:5px; display:block; margin:10px 0; border:0; border-radius:5px; accent-color:var(--accent); background:var(--soft); }
+    progress::-webkit-progress-bar { border-radius:5px; background:var(--soft); }
+    progress::-webkit-progress-value { border-radius:5px; background:var(--accent); transition:width .2s; }
+    #live-stats { color:var(--muted); font-size:10px; }
+    .result-panel { border-color:rgba(19,132,90,.25); background:rgba(19,132,90,.04); }
+    .result-title { font-weight:650; color:var(--success); font-size:12px; }
+    #result-summary { margin:5px 0 10px; color:var(--muted); font-size:11px; }
+    .secondary { color:var(--text); border:1px solid var(--line); background:var(--bg); border-radius:6px; padding:6px 10px; font-size:11px; }
+    details { margin-top:10px; font-size:10px; color:var(--muted); }
+    summary { cursor:pointer; }
+    #warning-list { max-height:120px; overflow:auto; margin:7px 0 0; padding-left:17px; overflow-wrap:anywhere; }
+    .error-panel { border-color:rgba(203,59,78,.25); color:var(--danger); font-size:11px; overflow-wrap:anywhere; }
+    footer { flex-shrink:0; border-top:1px solid var(--line); padding:14px 24px 12px; background:var(--bg); }
+    .actions { display:flex; gap:8px; }
+    .primary { display:flex; align-items:center; justify-content:center; gap:8px; border:0; border-radius:8px; background:var(--accent); color:#fff; font-size:12px; font-weight:600; min-height:40px; flex:1; }
+    .primary:hover:not(:disabled) { background:#5d40ee; }
+    .cancel { min-width:70px; }
+    .footer-note { margin:8px 0 0; text-align:center; color:var(--muted); font-size:9px; }
+    fieldset:disabled .scope,fieldset:disabled .option { cursor:default; opacity:.65; }
+    @media (max-width:380px) { header { padding:16px; } main { padding:16px; } footer { padding:12px 16px; } .badge { font-size:9px; } .scope { padding-left:8px; } .option { padding:8px; gap:6px; } }
+    @media (prefers-color-scheme:dark) { :root { --success:var(--figma-color-text-success,#65d9ad); --danger:var(--figma-color-text-danger,#ff8795); } }
+    .figma-dark { --success:var(--figma-color-text-success,#65d9ad); --danger:var(--figma-color-text-danger,#ff8795); }
+    @media (prefers-reduced-motion:reduce) { * { transition:none!important; } }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo" aria-hidden="true"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9V5h4M15 5h4v4M19 15v4h-4M9 19H5v-4"/><path d="M12 7v9m-3-3 3 3 3-3"/></svg></div>
+    <div><h1>디자인 추출기</h1><p class="subtitle">화면부터 디자인 시스템까지, 하나의 ZIP으로</p></div>
+    <span class="badge"><span class="dot"></span>오프라인</span>
+  </header>
+  <main id="main-content">
+    <div class="context">
+      <svg class="context-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+      <div class="context-text"><div id="file-name">Figma 문서를 확인하고 있습니다…</div><div id="page-name">현재 페이지</div></div>
+      <button class="refresh" id="refresh" type="button" title="문서 정보 새로고침" aria-label="문서 정보 새로고침"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6 7a7 7 0 0 1 12-1l2 3M4 15l2 3a7 7 0 0 0 12-1"/></svg></button>
+    </div>
+    <fieldset id="scope-fieldset">
+      <legend>01 <span style="margin-left:5px">추출 범위</span></legend>
+      <div class="scope-list">
+        <label class="scope"><input type="radio" name="scope" value="selection" checked><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m5 3 14 9-7 1-3 7z"/></svg><strong>선택한 화면</strong><small id="selection-count">선택 0개</small></label>
+        <label class="scope"><input type="radio" name="scope" value="page"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h4"/></svg><strong>현재 페이지</strong><small>페이지의 모든 화면</small></label>
+        <label class="scope"><input type="radio" name="scope" value="all"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="8" y="3" width="12" height="15" rx="2"/><path d="M16 21H6a2 2 0 0 1-2-2V7"/></svg><strong>전체 페이지</strong><small id="page-count">문서 전체 추출</small></label>
+      </div>
+      <p class="hint" id="scope-hint">Figma에서 추출할 프레임이나 레이어를 선택해 주세요.</p>
+    </fieldset>
+    <fieldset id="options-fieldset">
+      <legend>02 <span style="margin-left:5px">포함할 데이터</span></legend>
+      <div class="option-list">
+        <label class="option required"><input type="checkbox" checked disabled><span><strong>레이어 구조 · 모든 공개 디자인 속성</strong><small>중첩 레이어, 텍스트 구간, 오토레이아웃, 효과, 프로토타입 JSON</small></span><span class="tag">항상 포함</span></label>
+        <label class="option"><input type="checkbox" id="png" checked><span><strong>화면 PNG</strong><small>화면별 미리보기</small></span></label>
+        <label class="option"><input type="checkbox" id="svg" checked><span><strong>SVG · 벡터</strong><small>화면과 개별 도형</small></span></label>
+        <label class="option"><input type="checkbox" id="images" checked><span><strong>원본 이미지</strong><small>이미지 채우기의 저장 원본</small></span></label>
+        <label class="option"><input type="checkbox" id="tokens" checked><span><strong>디자인 토큰</strong><small>스타일, 변수, 모드, 실제 값</small></span></label>
+        <label class="option"><input type="checkbox" id="components" checked><span><strong>컴포넌트 정보</strong><small>배리언트, 속성, 인스턴스</small></span></label>
+        <label class="option"><input type="checkbox" id="css"><span><strong>레이어별 CSS</strong><small>Figma가 계산한 스타일</small></span></label>
+      </div>
+      <div class="scale-row"><label for="scale">PNG 해상도</label><span>큰 문서는 1배 권장</span><select id="scale"><option value="1">1배</option><option value="2">2배</option><option value="3">3배</option><option value="4">4배</option></select></div>
+    </fieldset>
+    <div class="info"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6z"/><path d="m8 12 3 3 5-5"/></svg><p>페이지·화면별 폴더로 정리합니다. 원본 문서는 유지되며,<br>모든 처리는 Figma 안에서 이루어집니다.</p></div>
+    <section id="progress-panel" class="progress-panel" aria-live="polite" hidden><div class="progress-heading"><strong id="progress-phase">추출 준비 중</strong><span id="progress-count"></span></div><div class="current-task"><strong id="current-screen">화면 탐색 중</strong><span id="current-type">준비</span></div><div id="progress-detail">문서를 읽고 있습니다.</div><progress id="progress" max="100" value="0" aria-label="화면 추출 진행률"></progress><div class="progress-meta"><span id="progress-percent">0.0%</span><span id="item-progress"></span></div><div id="live-stats">0개 레이어 · 0개 파일</div></section>
+    <details id="live-errors" hidden open><summary id="live-error-summary">오류·주의 기록</summary><ol id="live-error-list"></ol></details>
+    <section id="result-panel" class="result-panel" aria-live="polite" hidden><div class="result-title">추출을 완료했습니다</div><p id="result-summary"></p><button type="button" id="download" class="secondary">ZIP 다시 다운로드</button><details id="warnings" hidden><summary id="warning-summary"></summary><ul id="warning-list"></ul></details></section>
+    <div id="error-panel" class="error-panel" role="alert" hidden></div>
+  </main>
+  <footer><div class="actions"><button class="primary" id="export-button" type="button" disabled><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg><span id="export-label">ZIP으로 추출하기</span></button><button type="button" class="secondary cancel" id="cancel" hidden>취소</button></div><p class="footer-note">외부 API · MCP · 액세스 토큰 없이 동작합니다</p></footer>
+</div>
+<script>"use strict";
+(() => {
+  var __defProp = Object.defineProperty;
+  var __getOwnPropSymbols = Object.getOwnPropertySymbols;
+  var __hasOwnProp = Object.prototype.hasOwnProperty;
+  var __propIsEnum = Object.prototype.propertyIsEnumerable;
+  var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
+  var __spreadValues = (a, b) => {
+    for (var prop in b || (b = {}))
+      if (__hasOwnProp.call(b, prop))
+        __defNormalProp(a, prop, b[prop]);
+    if (__getOwnPropSymbols)
+      for (var prop of __getOwnPropSymbols(b)) {
+        if (__propIsEnum.call(b, prop))
+          __defNormalProp(a, prop, b[prop]);
+      }
+    return a;
+  };
+
+  // node_modules/fflate/esm/browser.js
+  var u8 = Uint8Array;
+  var u16 = Uint16Array;
+  var i32 = Int32Array;
+  var fleb = new u8([
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    1,
+    1,
+    1,
+    2,
+    2,
+    2,
+    2,
+    3,
+    3,
+    3,
+    3,
+    4,
+    4,
+    4,
+    4,
+    5,
+    5,
+    5,
+    5,
+    0,
+    /* unused */
+    0,
+    0,
+    /* impossible */
+    0
+  ]);
+  var fdeb = new u8([
+    0,
+    0,
+    0,
+    0,
+    1,
+    1,
+    2,
+    2,
+    3,
+    3,
+    4,
+    4,
+    5,
+    5,
+    6,
+    6,
+    7,
+    7,
+    8,
+    8,
+    9,
+    9,
+    10,
+    10,
+    11,
+    11,
+    12,
+    12,
+    13,
+    13,
+    /* unused */
+    0,
+    0
+  ]);
+  var clim = new u8([16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15]);
+  var freb = function(eb, start) {
+    var b = new u16(31);
+    for (var i = 0; i < 31; ++i) {
+      b[i] = start += 1 << eb[i - 1];
+    }
+    var r = new i32(b[30]);
+    for (var i = 1; i < 30; ++i) {
+      for (var j = b[i]; j < b[i + 1]; ++j) {
+        r[j] = j - b[i] << 5 | i;
+      }
+    }
+    return { b, r };
+  };
+  var _a = freb(fleb, 2);
+  var fl = _a.b;
+  var revfl = _a.r;
+  fl[28] = 258, revfl[258] = 28;
+  var _b = freb(fdeb, 0);
+  var fd = _b.b;
+  var revfd = _b.r;
+  var rev = new u16(32768);
+  for (i = 0; i < 32768; ++i) {
+    x = (i & 43690) >> 1 | (i & 21845) << 1;
+    x = (x & 52428) >> 2 | (x & 13107) << 2;
+    x = (x & 61680) >> 4 | (x & 3855) << 4;
+    rev[i] = ((x & 65280) >> 8 | (x & 255) << 8) >> 1;
+  }
+  var x;
+  var i;
+  var hMap = (function(cd, mb, r) {
+    var s = cd.length;
+    var i = 0;
+    var l = new u16(mb);
+    for (; i < s; ++i) {
+      if (cd[i])
+        ++l[cd[i] - 1];
+    }
+    var le = new u16(mb);
+    for (i = 1; i < mb; ++i) {
+      le[i] = le[i - 1] + l[i - 1] << 1;
+    }
+    var co;
+    if (r) {
+      co = new u16(1 << mb);
+      var rvb = 15 - mb;
+      for (i = 0; i < s; ++i) {
+        if (cd[i]) {
+          var sv = i << 4 | cd[i];
+          var r_1 = mb - cd[i];
+          var v = le[cd[i] - 1]++ << r_1;
+          for (var m = v | (1 << r_1) - 1; v <= m; ++v) {
+            co[rev[v] >> rvb] = sv;
+          }
+        }
+      }
+    } else {
+      co = new u16(s);
+      for (i = 0; i < s; ++i) {
+        if (cd[i]) {
+          co[i] = rev[le[cd[i] - 1]++] >> 15 - cd[i];
+        }
+      }
+    }
+    return co;
+  });
+  var flt = new u8(288);
+  for (i = 0; i < 144; ++i)
+    flt[i] = 8;
+  var i;
+  for (i = 144; i < 256; ++i)
+    flt[i] = 9;
+  var i;
+  for (i = 256; i < 280; ++i)
+    flt[i] = 7;
+  var i;
+  for (i = 280; i < 288; ++i)
+    flt[i] = 8;
+  var i;
+  var fdt = new u8(32);
+  for (i = 0; i < 32; ++i)
+    fdt[i] = 5;
+  var i;
+  var flm = /* @__PURE__ */ hMap(flt, 9, 0);
+  var fdm = /* @__PURE__ */ hMap(fdt, 5, 0);
+  var shft = function(p) {
+    return (p + 7) / 8 | 0;
+  };
+  var slc = function(v, s, e) {
+    if (s == null || s < 0)
+      s = 0;
+    if (e == null || e > v.length)
+      e = v.length;
+    return new u8(v.subarray(s, e));
+  };
+  var ec = [
+    "unexpected EOF",
+    "invalid block type",
+    "invalid length/literal",
+    "invalid distance",
+    "stream finished",
+    "no stream handler",
+    ,
+    "no callback",
+    "invalid UTF-8 data",
+    "extra field too long",
+    "date not in range 1980-2099",
+    "filename too long",
+    "stream finishing",
+    "invalid zip data"
+    // determined by unknown compression method
+  ];
+  var err = function(ind, msg, nt) {
+    var e = new Error(msg || ec[ind]);
+    e.code = ind;
+    if (Error.captureStackTrace)
+      Error.captureStackTrace(e, err);
+    if (!nt)
+      throw e;
+    return e;
+  };
+  var wbits = function(d, p, v) {
+    v <<= p & 7;
+    var o = p / 8 | 0;
+    d[o] |= v;
+    d[o + 1] |= v >> 8;
+  };
+  var wbits16 = function(d, p, v) {
+    v <<= p & 7;
+    var o = p / 8 | 0;
+    d[o] |= v;
+    d[o + 1] |= v >> 8;
+    d[o + 2] |= v >> 16;
+  };
+  var hTree = function(d, mb) {
+    var t = [];
+    for (var i = 0; i < d.length; ++i) {
+      if (d[i])
+        t.push({ s: i, f: d[i] });
+    }
+    var s = t.length;
+    var t2 = t.slice();
+    if (!s)
+      return { t: et, l: 0 };
+    if (s == 1) {
+      var v = new u8(t[0].s + 1);
+      v[t[0].s] = 1;
+      return { t: v, l: 1 };
+    }
+    t.sort(function(a, b) {
+      return a.f - b.f;
+    });
+    t.push({ s: -1, f: 25001 });
+    var l = t[0], r = t[1], i0 = 0, i1 = 1, i2 = 2;
+    t[0] = { s: -1, f: l.f + r.f, l, r };
+    while (i1 != s - 1) {
+      l = t[t[i0].f < t[i2].f ? i0++ : i2++];
+      r = t[i0 != i1 && t[i0].f < t[i2].f ? i0++ : i2++];
+      t[i1++] = { s: -1, f: l.f + r.f, l, r };
+    }
+    var maxSym = t2[0].s;
+    for (var i = 1; i < s; ++i) {
+      if (t2[i].s > maxSym)
+        maxSym = t2[i].s;
+    }
+    var tr = new u16(maxSym + 1);
+    var mbt = ln(t[i1 - 1], tr, 0);
+    if (mbt > mb) {
+      var i = 0, dt = 0;
+      var lft = mbt - mb, cst = 1 << lft;
+      t2.sort(function(a, b) {
+        return tr[b.s] - tr[a.s] || a.f - b.f;
+      });
+      for (; i < s; ++i) {
+        var i2_1 = t2[i].s;
+        if (tr[i2_1] > mb) {
+          dt += cst - (1 << mbt - tr[i2_1]);
+          tr[i2_1] = mb;
+        } else
+          break;
+      }
+      dt >>= lft;
+      while (dt > 0) {
+        var i2_2 = t2[i].s;
+        if (tr[i2_2] < mb)
+          dt -= 1 << mb - tr[i2_2]++ - 1;
+        else
+          ++i;
+      }
+      for (; i >= 0 && dt; --i) {
+        var i2_3 = t2[i].s;
+        if (tr[i2_3] == mb) {
+          --tr[i2_3];
+          ++dt;
+        }
+      }
+      mbt = mb;
+    }
+    return { t: new u8(tr), l: mbt };
+  };
+  var ln = function(n, l, d) {
+    return n.s == -1 ? Math.max(ln(n.l, l, d + 1), ln(n.r, l, d + 1)) : l[n.s] = d;
+  };
+  var lc = function(c) {
+    var s = c.length;
+    while (s && !c[--s])
+      ;
+    var cl = new u16(++s);
+    var cli = 0, cln = c[0], cls = 1;
+    var w = function(v) {
+      cl[cli++] = v;
+    };
+    for (var i = 1; i <= s; ++i) {
+      if (c[i] == cln && i != s)
+        ++cls;
+      else {
+        if (!cln && cls > 2) {
+          for (; cls > 138; cls -= 138)
+            w(32754);
+          if (cls > 2) {
+            w(cls > 10 ? cls - 11 << 5 | 28690 : cls - 3 << 5 | 12305);
+            cls = 0;
+          }
+        } else if (cls > 3) {
+          w(cln), --cls;
+          for (; cls > 6; cls -= 6)
+            w(8304);
+          if (cls > 2)
+            w(cls - 3 << 5 | 8208), cls = 0;
+        }
+        while (cls--)
+          w(cln);
+        cls = 1;
+        cln = c[i];
+      }
+    }
+    return { c: cl.subarray(0, cli), n: s };
+  };
+  var clen = function(cf, cl) {
+    var l = 0;
+    for (var i = 0; i < cl.length; ++i)
+      l += cf[i] * cl[i];
+    return l;
+  };
+  var wfblk = function(out, pos, dat) {
+    var s = dat.length;
+    var o = shft(pos + 2);
+    out[o] = s & 255;
+    out[o + 1] = s >> 8;
+    out[o + 2] = out[o] ^ 255;
+    out[o + 3] = out[o + 1] ^ 255;
+    for (var i = 0; i < s; ++i)
+      out[o + i + 4] = dat[i];
+    return (o + 4 + s) * 8;
+  };
+  var wblk = function(dat, out, final, syms, lf, df, eb, li, bs, bl, p) {
+    wbits(out, p++, final);
+    ++lf[256];
+    var _a2 = hTree(lf, 15), dlt = _a2.t, mlb = _a2.l;
+    var _b2 = hTree(df, 15), ddt = _b2.t, mdb = _b2.l;
+    var _c = lc(dlt), lclt = _c.c, nlc = _c.n;
+    var _d = lc(ddt), lcdt = _d.c, ndc = _d.n;
+    var lcfreq = new u16(19);
+    for (var i = 0; i < lclt.length; ++i)
+      ++lcfreq[lclt[i] & 31];
+    for (var i = 0; i < lcdt.length; ++i)
+      ++lcfreq[lcdt[i] & 31];
+    var _e = hTree(lcfreq, 7), lct = _e.t, mlcb = _e.l;
+    var nlcc = 19;
+    for (; nlcc > 4 && !lct[clim[nlcc - 1]]; --nlcc)
+      ;
+    var flen = bl + 5 << 3;
+    var ftlen = clen(lf, flt) + clen(df, fdt) + eb;
+    var dtlen = clen(lf, dlt) + clen(df, ddt) + eb + 14 + 3 * nlcc + clen(lcfreq, lct) + 2 * lcfreq[16] + 3 * lcfreq[17] + 7 * lcfreq[18];
+    if (bs >= 0 && flen <= ftlen && flen <= dtlen)
+      return wfblk(out, p, dat.subarray(bs, bs + bl));
+    var lm, ll, dm, dl;
+    wbits(out, p, 1 + (dtlen < ftlen)), p += 2;
+    if (dtlen < ftlen) {
+      lm = hMap(dlt, mlb, 0), ll = dlt, dm = hMap(ddt, mdb, 0), dl = ddt;
+      var llm = hMap(lct, mlcb, 0);
+      wbits(out, p, nlc - 257);
+      wbits(out, p + 5, ndc - 1);
+      wbits(out, p + 10, nlcc - 4);
+      p += 14;
+      for (var i = 0; i < nlcc; ++i)
+        wbits(out, p + 3 * i, lct[clim[i]]);
+      p += 3 * nlcc;
+      var lcts = [lclt, lcdt];
+      for (var it = 0; it < 2; ++it) {
+        var clct = lcts[it];
+        for (var i = 0; i < clct.length; ++i) {
+          var len = clct[i] & 31;
+          wbits(out, p, llm[len]), p += lct[len];
+          if (len > 15)
+            wbits(out, p, clct[i] >> 5 & 127), p += clct[i] >> 12;
+        }
+      }
+    } else {
+      lm = flm, ll = flt, dm = fdm, dl = fdt;
+    }
+    for (var i = 0; i < li; ++i) {
+      var sym = syms[i];
+      if (sym > 255) {
+        var len = sym >> 18 & 31;
+        wbits16(out, p, lm[len + 257]), p += ll[len + 257];
+        if (len > 7)
+          wbits(out, p, sym >> 23 & 31), p += fleb[len];
+        var dst = sym & 31;
+        wbits16(out, p, dm[dst]), p += dl[dst];
+        if (dst > 3)
+          wbits16(out, p, sym >> 5 & 8191), p += fdeb[dst];
+      } else {
+        wbits16(out, p, lm[sym]), p += ll[sym];
+      }
+    }
+    wbits16(out, p, lm[256]);
+    return p + ll[256];
+  };
+  var deo = /* @__PURE__ */ new i32([65540, 131080, 131088, 131104, 262176, 1048704, 1048832, 2114560, 2117632]);
+  var et = /* @__PURE__ */ new u8(0);
+  var dflt = function(dat, lvl, plvl, pre, post, st) {
+    var s = st.z || dat.length;
+    var o = new u8(pre + s + 5 * (1 + Math.ceil(s / 7e3)) + post);
+    var w = o.subarray(pre, o.length - post);
+    var lst = st.l;
+    var pos = (st.r || 0) & 7;
+    if (lvl) {
+      if (pos)
+        w[0] = st.r >> 3;
+      var opt = deo[lvl - 1];
+      var n = opt >> 13, c = opt & 8191;
+      var msk_1 = (1 << plvl) - 1;
+      var prev = st.p || new u16(32768), head = st.h || new u16(msk_1 + 1);
+      var bs1_1 = Math.ceil(plvl / 3), bs2_1 = 2 * bs1_1;
+      var hsh = function(i2) {
+        return (dat[i2] ^ dat[i2 + 1] << bs1_1 ^ dat[i2 + 2] << bs2_1) & msk_1;
+      };
+      var syms = new i32(25e3);
+      var lf = new u16(288), df = new u16(32);
+      var lc_1 = 0, eb = 0, i = st.i || 0, li = 0, wi = st.w || 0, bs = 0;
+      for (; i + 2 < s; ++i) {
+        var hv = hsh(i);
+        var imod = i & 32767, pimod = head[hv];
+        prev[imod] = pimod;
+        head[hv] = imod;
+        if (wi <= i) {
+          var rem = s - i;
+          if ((lc_1 > 7e3 || li > 24576) && (rem > 423 || !lst)) {
+            pos = wblk(dat, w, 0, syms, lf, df, eb, li, bs, i - bs, pos);
+            li = lc_1 = eb = 0, bs = i;
+            for (var j = 0; j < 286; ++j)
+              lf[j] = 0;
+            for (var j = 0; j < 30; ++j)
+              df[j] = 0;
+          }
+          var l = 2, d = 0, ch_1 = c, dif = imod - pimod & 32767;
+          if (rem > 2 && hv == hsh(i - dif)) {
+            var maxn = Math.min(n, rem) - 1;
+            var maxd = Math.min(32767, i);
+            var ml = Math.min(258, rem);
+            while (dif <= maxd && --ch_1 && imod != pimod) {
+              if (dat[i + l] == dat[i + l - dif]) {
+                var nl = 0;
+                for (; nl < ml && dat[i + nl] == dat[i + nl - dif]; ++nl)
+                  ;
+                if (nl > l) {
+                  l = nl, d = dif;
+                  if (nl > maxn)
+                    break;
+                  var mmd = Math.min(dif, nl - 2);
+                  var md = 0;
+                  for (var j = 0; j < mmd; ++j) {
+                    var ti = i - dif + j & 32767;
+                    var pti = prev[ti];
+                    var cd = ti - pti & 32767;
+                    if (cd > md)
+                      md = cd, pimod = ti;
+                  }
+                }
+              }
+              imod = pimod, pimod = prev[imod];
+              dif += imod - pimod & 32767;
+            }
+          }
+          if (d) {
+            syms[li++] = 268435456 | revfl[l] << 18 | revfd[d];
+            var lin = revfl[l] & 31, din = revfd[d] & 31;
+            eb += fleb[lin] + fdeb[din];
+            ++lf[257 + lin];
+            ++df[din];
+            wi = i + l;
+            ++lc_1;
+          } else {
+            syms[li++] = dat[i];
+            ++lf[dat[i]];
+          }
+        }
+      }
+      for (i = Math.max(i, wi); i < s; ++i) {
+        syms[li++] = dat[i];
+        ++lf[dat[i]];
+      }
+      pos = wblk(dat, w, lst, syms, lf, df, eb, li, bs, i - bs, pos);
+      if (!lst) {
+        st.r = pos & 7 | w[pos / 8 | 0] << 3;
+        pos -= 7;
+        st.h = head, st.p = prev, st.i = i, st.w = wi;
+      }
+    } else {
+      for (var i = st.w || 0; i < s + lst; i += 65535) {
+        var e = i + 65535;
+        if (e >= s) {
+          w[pos / 8 | 0] = lst;
+          e = s;
+        }
+        pos = wfblk(w, pos + 1, dat.subarray(i, e));
+      }
+      st.i = s;
+    }
+    return slc(o, 0, pre + shft(pos) + post);
+  };
+  var crct = /* @__PURE__ */ (function() {
+    var t = new Int32Array(256);
+    for (var i = 0; i < 256; ++i) {
+      var c = i, k = 9;
+      while (--k)
+        c = (c & 1 && -306674912) ^ c >>> 1;
+      t[i] = c;
+    }
+    return t;
+  })();
+  var crc = function() {
+    var c = -1;
+    return {
+      p: function(d) {
+        var cr = c;
+        for (var i = 0; i < d.length; ++i)
+          cr = crct[cr & 255 ^ d[i]] ^ cr >>> 8;
+        c = cr;
+      },
+      d: function() {
+        return ~c;
+      }
+    };
+  };
+  var dopt = function(dat, opt, pre, post, st) {
+    if (!st) {
+      st = { l: 1 };
+      if (opt.dictionary) {
+        var dict = opt.dictionary.subarray(-32768);
+        var newDat = new u8(dict.length + dat.length);
+        newDat.set(dict);
+        newDat.set(dat, dict.length);
+        dat = newDat;
+        st.w = dict.length;
+      }
+    }
+    return dflt(dat, opt.level == null ? 6 : opt.level, opt.mem == null ? st.l ? Math.ceil(Math.max(8, Math.min(13, Math.log(dat.length))) * 1.5) : 20 : 12 + opt.mem, pre, post, st);
+  };
+  var mrg = function(a, b) {
+    var o = {};
+    for (var k in a)
+      o[k] = a[k];
+    for (var k in b)
+      o[k] = b[k];
+    return o;
+  };
+  var wbytes = function(d, b, v) {
+    for (; v; ++b)
+      d[b] = v, v >>>= 8;
+  };
+  var Deflate = /* @__PURE__ */ (function() {
+    function Deflate2(opts, cb) {
+      if (typeof opts == "function")
+        cb = opts, opts = {};
+      this.ondata = cb;
+      this.o = opts || {};
+      this.s = { l: 0, i: 32768, w: 32768, z: 32768 };
+      this.b = new u8(98304);
+      if (this.o.dictionary) {
+        var dict = this.o.dictionary.subarray(-32768);
+        this.b.set(dict, 32768 - dict.length);
+        this.s.i = 32768 - dict.length;
+      }
+    }
+    Deflate2.prototype.p = function(c, f) {
+      this.ondata(dopt(c, this.o, 0, 0, this.s), f);
+    };
+    Deflate2.prototype.push = function(chunk, final) {
+      if (!this.ondata)
+        err(5);
+      if (this.s.l)
+        err(4);
+      var endLen = chunk.length + this.s.z;
+      if (endLen > this.b.length) {
+        if (endLen > 2 * this.b.length - 32768) {
+          var newBuf = new u8(endLen & -32768);
+          newBuf.set(this.b.subarray(0, this.s.z));
+          this.b = newBuf;
+        }
+        var split = this.b.length - this.s.z;
+        this.b.set(chunk.subarray(0, split), this.s.z);
+        this.s.z = this.b.length;
+        this.p(this.b, false);
+        this.b.set(this.b.subarray(-32768));
+        this.b.set(chunk.subarray(split), 32768);
+        this.s.z = chunk.length - split + 32768;
+        this.s.i = 32766, this.s.w = 32768;
+      } else {
+        this.b.set(chunk, this.s.z);
+        this.s.z += chunk.length;
+      }
+      this.s.l = final & 1;
+      if (this.s.z > this.s.w + 8191 || final) {
+        this.p(this.b, final || false);
+        this.s.w = this.s.i, this.s.i -= 2;
+      }
+    };
+    Deflate2.prototype.flush = function() {
+      if (!this.ondata)
+        err(5);
+      if (this.s.l)
+        err(4);
+      this.p(this.b, false);
+      this.s.w = this.s.i, this.s.i -= 2;
+    };
+    return Deflate2;
+  })();
+  var te = typeof TextEncoder != "undefined" && /* @__PURE__ */ new TextEncoder();
+  var td = typeof TextDecoder != "undefined" && /* @__PURE__ */ new TextDecoder();
+  var tds = 0;
+  try {
+    td.decode(et, { stream: true });
+    tds = 1;
+  } catch (e) {
+  }
+  function strToU8(str, latin1) {
+    if (latin1) {
+      var ar_1 = new u8(str.length);
+      for (var i = 0; i < str.length; ++i)
+        ar_1[i] = str.charCodeAt(i);
+      return ar_1;
+    }
+    if (te)
+      return te.encode(str);
+    var l = str.length;
+    var ar = new u8(str.length + (str.length >> 1));
+    var ai = 0;
+    var w = function(v) {
+      ar[ai++] = v;
+    };
+    for (var i = 0; i < l; ++i) {
+      if (ai + 5 > ar.length) {
+        var n = new u8(ai + 8 + (l - i << 1));
+        n.set(ar);
+        ar = n;
+      }
+      var c = str.charCodeAt(i);
+      if (c < 128 || latin1)
+        w(c);
+      else if (c < 2048)
+        w(192 | c >> 6), w(128 | c & 63);
+      else if (c > 55295 && c < 57344)
+        c = 65536 + (c & 1023 << 10) | str.charCodeAt(++i) & 1023, w(240 | c >> 18), w(128 | c >> 12 & 63), w(128 | c >> 6 & 63), w(128 | c & 63);
+      else
+        w(224 | c >> 12), w(128 | c >> 6 & 63), w(128 | c & 63);
+    }
+    return slc(ar, 0, ai);
+  }
+  var dbf = function(l) {
+    return l == 1 ? 3 : l < 6 ? 2 : l == 9 ? 1 : 0;
+  };
+  var exfl = function(ex) {
+    var le = 0;
+    if (ex) {
+      for (var k in ex) {
+        var l = ex[k].length;
+        if (l > 65535)
+          err(9);
+        le += l + 4;
+      }
+    }
+    return le;
+  };
+  var wzh = function(d, b, f, fn, u, c, ce, co) {
+    var fl2 = fn.length, ex = f.extra, col = co && co.length;
+    var exl = exfl(ex);
+    wbytes(d, b, ce != null ? 33639248 : 67324752), b += 4;
+    if (ce != null)
+      d[b++] = 20, d[b++] = f.os;
+    d[b] = 20, b += 2;
+    d[b++] = f.flag << 1 | (c < 0 && 8), d[b++] = u && 8;
+    d[b++] = f.compression & 255, d[b++] = f.compression >> 8;
+    var dt = new Date(f.mtime == null ? Date.now() : f.mtime), y = dt.getFullYear() - 1980;
+    if (y < 0 || y > 119)
+      err(10);
+    wbytes(d, b, y << 25 | dt.getMonth() + 1 << 21 | dt.getDate() << 16 | dt.getHours() << 11 | dt.getMinutes() << 5 | dt.getSeconds() >> 1), b += 4;
+    if (c != -1) {
+      wbytes(d, b, f.crc);
+      wbytes(d, b + 4, c < 0 ? -c - 2 : c);
+      wbytes(d, b + 8, f.size);
+    }
+    wbytes(d, b + 12, fl2);
+    wbytes(d, b + 14, exl), b += 16;
+    if (ce != null) {
+      wbytes(d, b, col);
+      wbytes(d, b + 6, f.attrs);
+      wbytes(d, b + 10, ce), b += 14;
+    }
+    d.set(fn, b);
+    b += fl2;
+    if (exl) {
+      for (var k in ex) {
+        var exf = ex[k], l = exf.length;
+        wbytes(d, b, +k);
+        wbytes(d, b + 2, l);
+        d.set(exf, b + 4), b += 4 + l;
+      }
+    }
+    if (col)
+      d.set(co, b), b += col;
+    return b;
+  };
+  var wzf = function(o, b, c, d, e) {
+    wbytes(o, b, 101010256);
+    wbytes(o, b + 8, c);
+    wbytes(o, b + 10, c);
+    wbytes(o, b + 12, d);
+    wbytes(o, b + 16, e);
+  };
+  var ZipPassThrough = /* @__PURE__ */ (function() {
+    function ZipPassThrough2(filename) {
+      this.filename = filename;
+      this.c = crc();
+      this.size = 0;
+      this.compression = 0;
+    }
+    ZipPassThrough2.prototype.process = function(chunk, final) {
+      this.ondata(null, chunk, final);
+    };
+    ZipPassThrough2.prototype.push = function(chunk, final) {
+      if (!this.ondata)
+        err(5);
+      this.c.p(chunk);
+      this.size += chunk.length;
+      if (final)
+        this.crc = this.c.d();
+      this.process(chunk, final || false);
+    };
+    return ZipPassThrough2;
+  })();
+  var ZipDeflate = /* @__PURE__ */ (function() {
+    function ZipDeflate2(filename, opts) {
+      var _this = this;
+      if (!opts)
+        opts = {};
+      ZipPassThrough.call(this, filename);
+      this.d = new Deflate(opts, function(dat, final) {
+        _this.ondata(null, dat, final);
+      });
+      this.compression = 8;
+      this.flag = dbf(opts.level);
+    }
+    ZipDeflate2.prototype.process = function(chunk, final) {
+      try {
+        this.d.push(chunk, final);
+      } catch (e) {
+        this.ondata(e, null, final);
+      }
+    };
+    ZipDeflate2.prototype.push = function(chunk, final) {
+      ZipPassThrough.prototype.push.call(this, chunk, final);
+    };
+    return ZipDeflate2;
+  })();
+  var Zip = /* @__PURE__ */ (function() {
+    function Zip2(cb) {
+      this.ondata = cb;
+      this.u = [];
+      this.d = 1;
+    }
+    Zip2.prototype.add = function(file) {
+      var _this = this;
+      if (!this.ondata)
+        err(5);
+      if (this.d & 2)
+        this.ondata(err(4 + (this.d & 1) * 8, 0, 1), null, false);
+      else {
+        var f = strToU8(file.filename), fl_1 = f.length;
+        var com = file.comment, o = com && strToU8(com);
+        var u = fl_1 != file.filename.length || o && com.length != o.length;
+        var hl_1 = fl_1 + exfl(file.extra) + 30;
+        if (fl_1 > 65535)
+          this.ondata(err(11, 0, 1), null, false);
+        var header = new u8(hl_1);
+        wzh(header, 0, file, f, u, -1);
+        var chks_1 = [header];
+        var pAll_1 = function() {
+          for (var _i = 0, chks_2 = chks_1; _i < chks_2.length; _i++) {
+            var chk = chks_2[_i];
+            _this.ondata(null, chk, false);
+          }
+          chks_1 = [];
+        };
+        var tr_1 = this.d;
+        this.d = 0;
+        var ind_1 = this.u.length;
+        var uf_1 = mrg(file, {
+          f,
+          u,
+          o,
+          t: function() {
+            if (file.terminate)
+              file.terminate();
+          },
+          r: function() {
+            pAll_1();
+            if (tr_1) {
+              var nxt = _this.u[ind_1 + 1];
+              if (nxt)
+                nxt.r();
+              else
+                _this.d = 1;
+            }
+            tr_1 = 1;
+          }
+        });
+        var cl_1 = 0;
+        file.ondata = function(err2, dat, final) {
+          if (err2) {
+            _this.ondata(err2, dat, final);
+            _this.terminate();
+          } else {
+            cl_1 += dat.length;
+            chks_1.push(dat);
+            if (final) {
+              var dd = new u8(16);
+              wbytes(dd, 0, 134695760);
+              wbytes(dd, 4, file.crc);
+              wbytes(dd, 8, cl_1);
+              wbytes(dd, 12, file.size);
+              chks_1.push(dd);
+              uf_1.c = cl_1, uf_1.b = hl_1 + cl_1 + 16, uf_1.crc = file.crc, uf_1.size = file.size;
+              if (tr_1)
+                uf_1.r();
+              tr_1 = 1;
+            } else if (tr_1)
+              pAll_1();
+          }
+        };
+        this.u.push(uf_1);
+      }
+    };
+    Zip2.prototype.end = function() {
+      var _this = this;
+      if (this.d & 2) {
+        this.ondata(err(4 + (this.d & 1) * 8, 0, 1), null, true);
+        return;
+      }
+      if (this.d)
+        this.e();
+      else
+        this.u.push({
+          r: function() {
+            if (!(_this.d & 1))
+              return;
+            _this.u.splice(-1, 1);
+            _this.e();
+          },
+          t: function() {
+          }
+        });
+      this.d = 3;
+    };
+    Zip2.prototype.e = function() {
+      var bt = 0, l = 0, tl = 0;
+      for (var _i = 0, _a2 = this.u; _i < _a2.length; _i++) {
+        var f = _a2[_i];
+        tl += 46 + f.f.length + exfl(f.extra) + (f.o ? f.o.length : 0);
+      }
+      var out = new u8(tl + 22);
+      for (var _b2 = 0, _c = this.u; _b2 < _c.length; _b2++) {
+        var f = _c[_b2];
+        wzh(out, bt, f, f.f, f.u, -f.c - 2, l, f.o);
+        bt += 46 + f.f.length + exfl(f.extra) + (f.o ? f.o.length : 0), l += f.b;
+      }
+      wzf(out, bt, this.u.length, tl, l);
+      this.ondata(null, out, true);
+      this.d = 2;
+    };
+    Zip2.prototype.terminate = function() {
+      for (var _i = 0, _a2 = this.u; _i < _a2.length; _i++) {
+        var f = _a2[_i];
+        f.t();
+      }
+      this.d = 2;
+    };
+    return Zip2;
+  })();
+
+  // src/shared.ts
+  function errorMessage(error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+
+  // src/ui.ts
+  function element(id) {
+    const target = document.getElementById(id);
+    if (!target) throw new Error(`UI \uC694\uC18C\uB97C \uCC3E\uC744 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4: ${id}`);
+    return target;
+  }
+  function send(message) {
+    parent.postMessage({ pluginMessage: message }, "*");
+  }
+  var selectedCount = 0;
+  var contextReceived = false;
+  var contextAttempts = 0;
+  var contextTimer;
+  var watchdog;
+  var cancelTimer;
+  var busy = false;
+  var cancelling = false;
+  var jobId = "";
+  var session = null;
+  var transferQueue = Promise.resolve();
+  var downloadUrl = null;
+  var downloadName = "";
+  var issues = [];
+  var ZIP_LIMIT = 4294967295 - 1024 * 1024;
+  var TRANSFERS = /* @__PURE__ */ new Set(["begin", "file-start", "file-chunk", "file-end", "finish"]);
+  var MESSAGE_TYPES = /* @__PURE__ */ new Set(["context", "progress", "layer-progress", "issue", "error", "cancelled", ...TRANSFERS]);
+  function scope() {
+    var _a2, _b2;
+    return (_b2 = (_a2 = document.querySelector('input[name="scope"]:checked')) == null ? void 0 : _a2.value) != null ? _b2 : "selection";
+  }
+  function canExport() {
+    return !busy && (scope() !== "selection" || selectedCount > 0);
+  }
+  function options() {
+    return {
+      scope: scope(),
+      scale: Number(element("scale").value),
+      png: element("png").checked,
+      svg: element("svg").checked,
+      images: element("images").checked,
+      tokens: element("tokens").checked,
+      components: element("components").checked,
+      css: element("css").checked
+    };
+  }
+  function requestContext(reset = false) {
+    if (contextTimer !== void 0) clearTimeout(contextTimer);
+    if (reset) {
+      contextReceived = false;
+      contextAttempts = 0;
+    }
+    contextAttempts++;
+    send({ type: "ready" });
+    if (!contextReceived && contextAttempts < 3) contextTimer = setTimeout(() => requestContext(), 500 * contextAttempts);
+  }
+  function update() {
+    element("export-button").disabled = !canExport();
+    element("export-label").textContent = busy ? cancelling ? "\uCDE8\uC18C\uD558\uACE0 \uC788\uC2B5\uB2C8\uB2E4\u2026" : "\uCD94\uCD9C\uD558\uACE0 \uC788\uC2B5\uB2C8\uB2E4\u2026" : "ZIP\uC73C\uB85C \uCD94\uCD9C\uD558\uAE30";
+    element("scope-fieldset").disabled = busy;
+    element("options-fieldset").disabled = busy;
+    element("scale").disabled = busy || !element("png").checked;
+    element("refresh").disabled = busy;
+    element("cancel").hidden = !busy;
+    element("cancel").disabled = cancelling;
+    element("scope-hint").textContent = scope() === "selection" ? selectedCount ? "\uC120\uD0DD\uD55C \uB808\uC774\uC5B4\uC640 \uBAA8\uB4E0 \uD558\uC704 \uB808\uC774\uC5B4\uB97C \uD3EC\uD568\uD569\uB2C8\uB2E4." : "Figma\uC5D0\uC11C \uCD94\uCD9C\uD560 \uD504\uB808\uC784\uC774\uB098 \uB808\uC774\uC5B4\uB97C \uC120\uD0DD\uD574 \uC8FC\uC138\uC694." : scope() === "page" ? "\uCD5C\uC0C1\uC704 \uB808\uC774\uC5B4\uB97C \uD654\uBA74\uC73C\uB85C \uBD84\uB9AC\uD558\uACE0, \uC139\uC158 \uC548\uC758 \uD654\uBA74\uB3C4 \uD3EC\uD568\uD569\uB2C8\uB2E4." : "\uC804\uCCB4 \uD398\uC774\uC9C0\uB97C \uBD88\uB7EC\uC635\uB2C8\uB2E4. \uBB38\uC11C \uD06C\uAE30\uC5D0 \uB530\uB77C \uC2DC\uAC04\uC774 \uAC78\uB9B4 \uC218 \uC788\uC2B5\uB2C8\uB2E4.";
+  }
+  function showError(message) {
+    element("error-panel").textContent = message;
+    element("error-panel").hidden = false;
+  }
+  function scrollToStatus() {
+    element("main-content").scrollTo({ top: element("main-content").scrollHeight, behavior: "auto" });
+  }
+  function clearTimers() {
+    if (watchdog !== void 0) clearTimeout(watchdog);
+    if (cancelTimer !== void 0) clearTimeout(cancelTimer);
+  }
+  function releaseArchive() {
+    if (session) {
+      session.stopped = true;
+      session.zip.terminate();
+      session.entry = null;
+      session.chunks = [];
+    }
+    session = null;
+  }
+  function stop(message, notify = false) {
+    const id = jobId;
+    clearTimers();
+    releaseArchive();
+    busy = false;
+    cancelling = false;
+    element("progress-panel").hidden = true;
+    showError(message);
+    update();
+    scrollToStatus();
+    if (notify) send({ type: "cancel", jobId: id });
+  }
+  function armWatchdog() {
+    if (watchdog !== void 0) clearTimeout(watchdog);
+    const id = jobId;
+    watchdog = setTimeout(() => {
+      var _a2, _b2;
+      if (busy && id === jobId) stop(`Figma\uC5D0\uC11C 30\uCD08 \uB3D9\uC548 \uC9C4\uD589 \uC751\uB2F5\uC744 \uBC1B\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4. ${(_a2 = element("current-screen").textContent) != null ? _a2 : ""} / ${(_b2 = element("current-type").textContent) != null ? _b2 : ""}. \uD50C\uB7EC\uADF8\uC778\uC744 \uB2E4\uC2DC \uC2E4\uD589\uD574 \uC8FC\uC138\uC694.`, true);
+    }, 3e4);
+  }
+  function stats(summary) {
+    element("live-stats").textContent = `${summary.layers.toLocaleString("ko-KR")}\uAC1C \uB808\uC774\uC5B4 \xB7 ${summary.files.toLocaleString("ko-KR")}\uAC1C \uD30C\uC77C${summary.warnings ? ` \xB7 \uC8FC\uC758 ${summary.warnings}\uAC74` : ""}`;
+  }
+  function appendIssue(issue, count) {
+    var _a2;
+    issues.push(issue);
+    if (issues.length > 200) issues.shift();
+    element("live-errors").hidden = false;
+    element("live-error-summary").textContent = `\uC624\uB958\xB7\uC8FC\uC758 ${count}\uAC74 (\uCD5C\uADFC 200\uAC74 \uD45C\uC2DC)`;
+    const list = element("live-error-list");
+    const item = document.createElement("li");
+    item.textContent = `[${issue.kind}] ${issue.nodeName ? `${issue.nodeName}: ` : ""}${issue.message}${issue.path ? ` \xB7 ${issue.path}` : ""}`;
+    list.appendChild(item);
+    if (list.children.length > 200) (_a2 = list.firstElementChild) == null ? void 0 : _a2.remove();
+  }
+  function download() {
+    if (!downloadUrl) return;
+    try {
+      const anchor = document.createElement("a");
+      anchor.href = downloadUrl;
+      anchor.download = downloadName;
+      anchor.style.display = "none";
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+    } catch (error) {
+      showError(`ZIP\uC740 \uC0DD\uC131\uB418\uC5C8\uC9C0\uB9CC \uB2E4\uC6B4\uB85C\uB4DC\uB97C \uC2DC\uC791\uD558\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4: ${errorMessage(error)}. \uB2E4\uC2DC \uB2E4\uC6B4\uB85C\uB4DC \uBC84\uD2BC\uC744 \uC774\uC6A9\uD574 \uC8FC\uC138\uC694.`);
+    }
+  }
+  function current(value) {
+    if (!busy || cancelling || session !== value || value.id !== jobId || value.stopped) throw new Error("\uC885\uB8CC\uB418\uC5C8\uAC70\uB098 \uCDE8\uC18C\uB41C ZIP \uC791\uC5C5\uC785\uB2C8\uB2E4.");
+    if (value.error) throw value.error;
+  }
+  function finish(summary) {
+    const value = session;
+    if (!value || value.entry) throw new Error("ZIP \uD30C\uC77C \uC2A4\uD2B8\uB9BC\uC774 \uC644\uC804\uD558\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.");
+    current(value);
+    value.zip.end();
+    if (value.error) throw value.error;
+    if (!value.final) throw new Error("ZIP \uC555\uCD95 \uC644\uB8CC \uC2E0\uD638\uB97C \uBC1B\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4.");
+    const blob = new Blob(value.chunks, { type: "application/zip" });
+    if (!blob.size) throw new Error("\uC0DD\uC131\uD55C ZIP \uD30C\uC77C\uC774 \uBE44\uC5B4 \uC788\uC2B5\uB2C8\uB2E4.");
+    if (downloadUrl) URL.revokeObjectURL(downloadUrl);
+    downloadUrl = URL.createObjectURL(blob);
+    value.chunks = [];
+    session = null;
+    clearTimers();
+    busy = false;
+    cancelling = false;
+    element("progress").value = 100;
+    element("progress-percent").textContent = "100.0%";
+    element("progress-panel").hidden = true;
+    element("result-panel").hidden = false;
+    element("result-summary").textContent = `${summary.screens}\uAC1C \uD654\uBA74 \xB7 ${summary.layers.toLocaleString("ko-KR")}\uAC1C \uB808\uC774\uC5B4 \xB7 ${summary.files}\uAC1C \uD30C\uC77C \xB7 ${(blob.size / 1024 / 1024).toLocaleString("ko-KR", { maximumFractionDigits: 1 })} MB`;
+    element("warnings").hidden = !summary.warnings;
+    element("warning-summary").textContent = `${summary.warnings}\uAC74\uC758 \uC8FC\uC758 \uC0AC\uD56D \xB7 \uC804\uCCB4 \uB0B4\uC6A9\uC740 report.json`;
+    const list = element("warning-list");
+    list.replaceChildren();
+    for (const issue of issues) {
+      const item = document.createElement("li");
+      item.textContent = `${issue.nodeName ? `${issue.nodeName}: ` : ""}${issue.message}`;
+      list.appendChild(item);
+    }
+    update();
+    scrollToStatus();
+    setTimeout(download, 0);
+  }
+  function bytesFromWire(input) {
+    if (input instanceof Uint8Array || input instanceof ArrayBuffer || ArrayBuffer.isView(input)) {
+      const bytes = input instanceof Uint8Array ? input : input instanceof ArrayBuffer ? new Uint8Array(input) : new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
+      if (bytes.length > 256 * 1024) throw new Error("\uD30C\uC77C \uCCAD\uD06C\uAC00 256KB \uD55C\uB3C4\uB97C \uCD08\uACFC\uD588\uC2B5\uB2C8\uB2E4.");
+      return bytes;
+    }
+    let values;
+    if (Array.isArray(input)) values = input;
+    else if (input && typeof input === "object") {
+      const object = input;
+      if (Array.isArray(object.data) && object.type === "Buffer") values = object.data;
+      else {
+        const keys = Object.keys(object).sort((a, b) => Number(a) - Number(b));
+        if (!keys.every((key, index) => key === String(index))) throw new Error("\uBC14\uC774\uD2B8 \uBC30\uC5F4\uC758 \uC778\uB371\uC2A4\uAC00 \uC62C\uBC14\uB974\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.");
+        values = keys.map((key) => object[key]);
+      }
+    } else throw new Error("\uD30C\uC77C \uBC14\uC774\uD2B8 \uBC30\uC5F4\uC774 \uC62C\uBC14\uB974\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.");
+    if (values.length > 256 * 1024 || !values.every((value) => typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 255)) throw new Error("\uD30C\uC77C \uCCAD\uD06C\uAC00 \uB108\uBB34 \uD06C\uAC70\uB098 \uC720\uD6A8\uD558\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.");
+    return Uint8Array.from(values);
+  }
+  async function transfer(input) {
+    const id = String(input.jobId);
+    let failure;
+    try {
+      if (!busy || id !== jobId || cancelling) throw new Error("\uC885\uB8CC\uB418\uC5C8\uAC70\uB098 \uCDE8\uC18C\uB41C \uCD94\uCD9C \uC791\uC5C5\uC785\uB2C8\uB2E4.");
+      if (input.type === "begin") {
+        releaseArchive();
+        downloadName = String(input.fileName);
+        const value = { id, zip: null, entry: null, chunks: [], paths: /* @__PURE__ */ new Set(), compressed: 0, entrySize: 0, received: 0, fileId: 0, nextChunk: 0, final: false, stopped: false, error: null };
+        value.zip = new Zip((error, data, final) => {
+          if (value.stopped) return;
+          if (error) {
+            value.error = error;
+            return;
+          }
+          value.compressed += data.length;
+          if (value.compressed > ZIP_LIMIT) {
+            value.error = new Error("ZIP\uC774 \uC57D 4GB\uB97C \uCD08\uACFC\uD588\uC2B5\uB2C8\uB2E4. \uD398\uC774\uC9C0\uBCC4\uB85C \uB098\uB204\uC5B4 \uCD94\uCD9C\uD574 \uC8FC\uC138\uC694.");
+            return;
+          }
+          value.chunks.push(new Uint8Array(data));
+          if (final) value.final = true;
+        });
+        session = value;
+      } else {
+        const value = session;
+        if (!value) throw new Error("\uC5F4\uB9B0 ZIP \uC791\uC5C5\uC774 \uC5C6\uC2B5\uB2C8\uB2E4.");
+        current(value);
+        switch (input.type) {
+          case "file-start": {
+            if (value.entry) throw new Error("\uC774\uC804 \uD30C\uC77C \uC804\uC1A1\uC774 \uB05D\uB098\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.");
+            const path = String(input.path);
+            if (!path || path.startsWith("/") || path.includes("\\") || path.split("/").some((part) => part === ".." || part === ".")) throw new Error("\uC548\uC804\uD558\uC9C0 \uC54A\uC740 ZIP \uACBD\uB85C\uC785\uB2C8\uB2E4.");
+            if (value.paths.has(path)) throw new Error(`\uC911\uBCF5 ZIP \uD30C\uC77C \uACBD\uB85C\uC785\uB2C8\uB2E4: ${path}`);
+            if (value.paths.size >= 65534) throw new Error("ZIP32 \uD30C\uC77C \uAC1C\uC218 \uD55C\uB3C4\uC5D0 \uB3C4\uB2EC\uD588\uC2B5\uB2C8\uB2E4.");
+            value.paths.add(path);
+            value.entrySize = input.size === null ? null : Number(input.size);
+            value.received = 0;
+            value.nextChunk = 0;
+            value.fileId = Number(input.fileId);
+            if (!Number.isInteger(value.fileId) || value.entrySize !== null && (!Number.isFinite(value.entrySize) || value.entrySize < 0 || value.entrySize > ZIP_LIMIT)) throw new Error("\uD30C\uC77C ID \uB610\uB294 \uD06C\uAE30\uAC00 \uC62C\uBC14\uB974\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.");
+            value.entry = /\.(json|svg|md|txt|css)$/i.test(path) ? new ZipDeflate(path, { level: 6 }) : new ZipPassThrough(path);
+            value.zip.add(value.entry);
+            break;
+          }
+          case "file-chunk": {
+            if (!value.entry || input.fileId !== value.fileId || input.index !== value.nextChunk || input.offset !== value.received) throw new Error("\uD30C\uC77C \uCCAD\uD06C\uC758 ID\xB7\uC21C\uC11C\xB7\uC624\uD504\uC14B\uC774 \uB9DE\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.");
+            const bytes = bytesFromWire(input.bytes);
+            value.received += bytes.length;
+            value.nextChunk++;
+            if (value.received > ZIP_LIMIT || value.entrySize !== null && value.received > value.entrySize) throw new Error("\uD30C\uC77C \uB370\uC774\uD130 \uAE38\uC774\uAC00 \uD55C\uB3C4\uB97C \uCD08\uACFC\uD588\uC2B5\uB2C8\uB2E4.");
+            const entry = value.entry;
+            for (let offset = 0; offset < bytes.length; offset += 65536) {
+              current(value);
+              entry.push(bytes.subarray(offset, offset + 65536), false);
+              if (value.error) throw value.error;
+              await new Promise((resolve) => setTimeout(resolve, 0));
+            }
+            current(value);
+            break;
+          }
+          case "file-end": {
+            if (!value.entry || input.fileId !== value.fileId || input.size !== value.received || input.chunks !== value.nextChunk || value.entrySize !== null && value.received !== value.entrySize) throw new Error("\uD30C\uC77C\uC774 \uC644\uC804\uD788 \uC804\uC1A1\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.");
+            value.entry.push(new Uint8Array(), true);
+            value.entry = null;
+            if (value.error) throw value.error;
+            break;
+          }
+          case "finish":
+            finish(input.summary);
+            break;
+          default:
+            throw new Error("\uC54C \uC218 \uC5C6\uB294 \uD30C\uC77C \uC804\uC1A1 \uBA54\uC2DC\uC9C0\uC785\uB2C8\uB2E4.");
+        }
+      }
+    } catch (error) {
+      failure = errorMessage(error);
+    } finally {
+      send(__spreadValues({ type: "ack", jobId: id, ackId: input.ackId }, failure && { error: failure }));
+    }
+    if (failure && busy && id === jobId && !cancelling) stop(`ZIP \uD30C\uC77C \uCC98\uB9AC \uC2E4\uD328: ${failure}`, true);
+  }
+  function receive(input) {
+    if (input.type === "context") {
+      contextReceived = true;
+      if (contextTimer !== void 0) clearTimeout(contextTimer);
+      selectedCount = Math.max(0, Number(input.selectedCount) || 0);
+      element("file-name").textContent = String(input.fileName);
+      element("file-name").title = String(input.fileName);
+      element("page-name").textContent = `\uD604\uC7AC \uD398\uC774\uC9C0 \xB7 ${String(input.pageName)}`;
+      element("selection-count").textContent = `\uC120\uD0DD ${selectedCount}\uAC1C`;
+      element("page-count").textContent = `\uCD1D ${Number(input.pageCount)}\uAC1C \uD398\uC774\uC9C0`;
+      update();
+      return;
+    }
+    if (!busy || input.jobId !== jobId) return;
+    armWatchdog();
+    if (input.type === "error" || input.type === "cancelled") {
+      stop(String(input.message));
+      return;
+    }
+    if (input.type === "issue") {
+      appendIssue(input.issue, Number(input.count));
+      return;
+    }
+    if (input.type === "progress") {
+      element("progress-phase").textContent = String(input.phase);
+      element("progress-detail").textContent = String(input.detail);
+      element("current-screen").textContent = String(input.screenName || "\uD654\uBA74 \uD0D0\uC0C9 \uC911");
+      element("current-screen").title = `${input.pageName || ""} / ${input.screenName || ""}`;
+      element("current-type").textContent = String(input.dataType || "\uC900\uBE44");
+      element("progress-count").textContent = `\uC644\uB8CC ${Number(input.completed)} / \uC804\uCCB4 ${Number(input.total)} \uD654\uBA74`;
+      const percent = Math.max(0, Math.min(100, Number(input.percent) || 0));
+      element("progress").max = 100;
+      element("progress").value = percent;
+      element("progress-percent").textContent = `${percent.toFixed(1)}%`;
+      element("item-progress").textContent = Number(input.itemTotal) > 0 ? `${input.itemCompleted} / ${input.itemTotal} \uD56D\uBAA9` : "";
+      stats(input.summary);
+      return;
+    }
+    if (TRANSFERS.has(String(input.type)) && typeof input.ackId === "number") {
+      transferQueue = transferQueue.then(() => transfer(input)).catch((error) => {
+        if (busy && input.jobId === jobId) stop(errorMessage(error), true);
+      });
+    }
+  }
+  window.addEventListener("message", (event) => {
+    if (event.source !== parent && event.source !== window.top && event.source !== null) return;
+    const envelope = event.data;
+    if (!envelope || typeof envelope !== "object") return;
+    const message = envelope.pluginMessage;
+    if (!message || typeof message !== "object" || Array.isArray(message)) return;
+    const input = message;
+    if (typeof input.type !== "string" || !MESSAGE_TYPES.has(input.type)) return;
+    try {
+      receive(input);
+    } catch (error) {
+      stop(errorMessage(error), busy);
+    }
+  });
+  element("export-button").addEventListener("click", () => {
+    if (!canExport()) return;
+    releaseArchive();
+    clearTimers();
+    transferQueue = Promise.resolve();
+    issues.length = 0;
+    if (downloadUrl) {
+      URL.revokeObjectURL(downloadUrl);
+      downloadUrl = null;
+    }
+    busy = true;
+    cancelling = false;
+    jobId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    element("error-panel").hidden = true;
+    element("result-panel").hidden = true;
+    element("progress-panel").hidden = false;
+    element("live-errors").hidden = true;
+    element("live-error-list").replaceChildren();
+    element("progress-phase").textContent = "\uCD94\uCD9C \uC900\uBE44 \uC911";
+    element("progress-detail").textContent = "Figma \uC751\uB2F5\uC744 \uAE30\uB2E4\uB9BD\uB2C8\uB2E4.";
+    element("current-screen").textContent = "\uD654\uBA74 \uD0D0\uC0C9 \uC911";
+    element("current-type").textContent = "\uC900\uBE44";
+    element("progress-count").textContent = "\uC644\uB8CC 0 / \uC804\uCCB4 0 \uD654\uBA74";
+    element("progress-percent").textContent = "0.0%";
+    element("item-progress").textContent = "";
+    element("progress").value = 0;
+    stats({ screens: 0, layers: 0, files: 0, warnings: 0 });
+    update();
+    scrollToStatus();
+    armWatchdog();
+    try {
+      send({ type: "export", jobId, options: options() });
+    } catch (error) {
+      stop(errorMessage(error));
+    }
+  });
+  element("cancel").addEventListener("click", () => {
+    if (!busy || cancelling) return;
+    cancelling = true;
+    if (session) session.stopped = true;
+    update();
+    send({ type: "cancel", jobId });
+    const id = jobId;
+    cancelTimer = setTimeout(() => {
+      if (busy && id === jobId) stop("\uCD94\uCD9C\uC744 \uCDE8\uC18C\uD588\uC2B5\uB2C8\uB2E4. \uC885\uB8CC \uC751\uB2F5\uC744 \uBC1B\uC9C0 \uBABB\uD574 UI \uC791\uC5C5\uC744 \uC815\uB9AC\uD588\uC2B5\uB2C8\uB2E4.");
+    }, 3e3);
+  });
+  element("refresh").addEventListener("click", () => requestContext(true));
+  element("download").addEventListener("click", download);
+  document.querySelectorAll('input[name="scope"], #png').forEach((input) => input.addEventListener("change", update));
+  window.addEventListener("error", (event) => {
+    if (busy) stop(`UI \uC624\uB958: ${event.message}`, true);
+  });
+  window.addEventListener("unhandledrejection", (event) => {
+    if (busy) {
+      event.preventDefault();
+      stop(`UI \uBE44\uB3D9\uAE30 \uC624\uB958: ${errorMessage(event.reason)}`, true);
+    }
+  });
+  window.addEventListener("unload", () => {
+    clearTimers();
+    if (contextTimer !== void 0) clearTimeout(contextTimer);
+    if (downloadUrl) URL.revokeObjectURL(downloadUrl);
+    releaseArchive();
+  });
+  update();
+  requestContext();
+})();
+</script>
+</body>
+</html>

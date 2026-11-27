@@ -1,0 +1,30 @@
+{
+  "name": "Design-Exporter",
+  "version": "1.0.0",
+  "description": "외부 통신 없이 Figma 디자인, 이미지, 토큰, 컴포넌트를 ZIP으로 추출하는 플러그인",
+  "main": "code.js",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "node scripts/generate-properties.mjs && tsc -p tsconfig.json && tsc -p tsconfig.ui.json",
+    "lint": "eslint src scripts tests",
+    "lint:fix": "npm run lint -- --fix",
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "test:ui": "node --test tests/ui.browser.mjs",
+    "watch": "node scripts/build.mjs --watch"
+  },
+  "author": "",
+  "license": "",
+  "devDependencies": {
+    "@eslint/js": "^9.39.4",
+    "@figma/eslint-plugin-figma-plugins": "*",
+    "@figma/plugin-typings": "*",
+    "esbuild": "^0.25.12",
+    "eslint": "^9.39.4",
+    "playwright": "^1.64.1",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.57.1"
+  },
+  "dependencies": {
+    "fflate": "^0.8.2"
+  }
+}
